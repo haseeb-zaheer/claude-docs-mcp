@@ -8,11 +8,13 @@ The server should fetch documentation from official public Claude documentation 
 
 ## Current Source Feasibility
 
-As of May 30, 2026, the Claude documentation platform exposes machine-readable documentation sources that make this project practical:
+As of May 30, 2026, Claude documentation is split across official public documentation sites that expose machine-readable sources:
 
 - `https://platform.claude.com/llms.txt` lists documentation pages and Markdown URLs.
+- `https://code.claude.com/docs/llms.txt` lists Claude Code, Agent SDK, slash command, hook, subagent, and related Markdown URLs.
 - `https://platform.claude.com/llms-full.txt` provides combined rendered documentation content.
 - Individual Markdown pages are available, for example `https://platform.claude.com/docs/en/build-with-claude/overview.md`.
+- Claude Code Markdown pages are available, for example `https://code.claude.com/docs/en/agent-sdk/overview.md`.
 - `https://platform.claude.com/robots.txt` disallows `/api/` and advertises `https://platform.claude.com/sitemap.xml`.
 - Markdown responses include useful cache metadata such as `ETag` and `Last-Modified`.
 
@@ -79,6 +81,7 @@ The first transport should be stdio because it is the most common local MCP serv
 ## Core User Stories
 
 - As a developer, I can search Claude docs from my MCP client and get focused results with titles, snippets, and official source URLs.
+- As a Claude Code user, I can search and read Agent SDK documentation from `code.claude.com` without changing MCP configuration.
 - As a developer, I can read a specific Claude documentation page by URL, slug, or result ID.
 - As a developer, I can check whether my local cache is fresh.
 - As a developer, I can manually refresh the documentation cache.
@@ -169,6 +172,8 @@ Useful flags:
 - `--source-index-url <url>`
 - `--no-background-refresh`
 
+`--source-index-url` may be repeated to override the default source list with multiple custom source indexes.
+
 Deferred convenience commands:
 
 - `refresh`
@@ -183,6 +188,8 @@ Environment variables:
 - `CLAUDE_DOCS_MCP_CONCURRENCY`
 - `CLAUDE_DOCS_MCP_REFRESH_INTERVAL_HOURS`
 - `CLAUDE_DOCS_MCP_LOG_LEVEL`
+- `CLAUDE_DOCS_MCP_SOURCE_INDEX_URL`
+- `CLAUDE_DOCS_MCP_SOURCE_INDEX_URLS`
 
 ## Data and Cache Requirements
 
@@ -216,7 +223,8 @@ Optional later:
 
 ## Fetching Requirements
 
-- Use `llms.txt` as the primary source of page discovery.
+- Use official `llms.txt` indexes as the primary source of page discovery.
+- Index both the Claude Developer Platform and Claude Code documentation by default.
 - Parse Markdown links ending in `.md`.
 - Fetch individual Markdown pages for indexing.
 - Use `llms-full.txt` only as a fallback or optional bootstrap path.
@@ -320,6 +328,18 @@ Use this checklist as the source of truth for project progress.
 - [x] Add contribution guidelines if accepting external contributions.
 - [x] Verify npm package files.
 - [ ] Tag first release.
+
+### Phase 8: Multi-Source Official Docs Coverage
+
+- [ ] Add `https://code.claude.com/docs/llms.txt` to the default source indexes.
+- [ ] Support plural source index configuration while preserving single-source compatibility.
+- [ ] Allow official Markdown pages from both `platform.claude.com` and `code.claude.com`.
+- [ ] Refresh all configured source indexes with partial-success error reporting.
+- [ ] Expose canonical `sourceIndexUrls` in status responses.
+- [ ] Ensure `search_claude_docs("agent sdk")` surfaces Claude Code Agent SDK pages.
+- [ ] Ensure `read_claude_doc("agent-sdk/overview")` works after refresh.
+- [ ] Update README, architecture, and contributing documentation for multi-source behavior.
+- [ ] Add deterministic tests for Platform plus Claude Code source coverage.
 
 ## Open Decisions
 
