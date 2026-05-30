@@ -30,10 +30,15 @@ describeLive("live Claude docs MCP validation", () => {
       );
       expect(refresh.summary.discovered).toBeGreaterThan(20);
       expect(refresh.status.sourceIndexUrl).toBe("https://platform.claude.com/llms.txt");
+      expect(refresh.status.sourceIndexUrls).toEqual([
+        "https://platform.claude.com/llms.txt",
+        "https://code.claude.com/docs/llms.txt"
+      ]);
 
       const status = await callTool<StatusPayload>(runtime.client, "get_claude_docs_status");
       expect(status.pageCount).toBeGreaterThan(20);
       expect(status.sourceIndexUrl).toBe("https://platform.claude.com/llms.txt");
+      expect(status.sourceIndexUrls).toEqual(refresh.status.sourceIndexUrls);
 
       for (const topic of ["messages", "tool use", "prompt caching", "structured output"]) {
         const page = await findOfficialPage(runtime.client, topic);
@@ -65,6 +70,17 @@ describeLive("live Claude docs MCP validation", () => {
         expect(search.results.some((result) => textContainsAny(result.snippet, topic.split(/\s+/)))).toBe(true);
       }
 
+      const agentSdkPage = await findClaudeCodePage(runtime.client, "agent sdk");
+      const agentSdk = await callTool<ReadPayload>(
+        runtime.client,
+        "read_claude_doc",
+        { url_or_slug: agentSdkPage.canonicalUrl, max_chars: 12_000 },
+        30_000
+      );
+      expect(agentSdk.found).toBe(true);
+      expect(agentSdk.page.canonicalUrl).toMatch(/^https:\/\/code\.claude\.com\/docs\//);
+      expect(agentSdk.markdown.toLowerCase()).toContain("agent sdk");
+
       expectProtocolStdoutOnly(runtime.client.stdoutLines);
     } finally {
       runtime.cleanup();
@@ -85,6 +101,17 @@ async function findOfficialPage(client: JsonRpcProcess, query: string): Promise<
   return official!;
 }
 
+async function findClaudeCodePage(client: JsonRpcProcess, query: string): Promise<ListedPage> {
+  const search = await callTool<SearchPayload>(client, "search_claude_docs", { query, limit: 5 }, 15_000);
+  const suggestion = search.pageSuggestions.find(
+    (page) =>
+      page.canonicalUrl.startsWith("https://code.claude.com/docs/") &&
+      textContainsAny(`${page.slug} ${page.title} ${page.description ?? ""}`, query.split(/\s+/))
+  );
+  expect(suggestion).toBeDefined();
+  return suggestion!;
+}
+
 function textContainsAny(text: string, terms: string[]): boolean {
   const normalized = text.toLowerCase();
   return terms.some((term) => term.length > 2 && normalized.includes(term.toLowerCase()));
@@ -100,6 +127,7 @@ interface RefreshPayload {
 interface StatusPayload {
   pageCount: number;
   sourceIndexUrl: string;
+  sourceIndexUrls: string[];
 }
 
 interface ListPayload {
@@ -129,4 +157,5 @@ interface SearchPayload {
     canonicalUrl: string;
     snippet: string;
   }>;
+  pageSuggestions: ListedPage[];
 }

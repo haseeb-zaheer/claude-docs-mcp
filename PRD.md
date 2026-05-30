@@ -331,15 +331,15 @@ Use this checklist as the source of truth for project progress.
 
 ### Phase 8: Multi-Source Official Docs Coverage
 
-- [ ] Add `https://code.claude.com/docs/llms.txt` to the default source indexes.
-- [ ] Support plural source index configuration while preserving single-source compatibility.
-- [ ] Allow official Markdown pages from both `platform.claude.com` and `code.claude.com`.
-- [ ] Refresh all configured source indexes with partial-success error reporting.
-- [ ] Expose canonical `sourceIndexUrls` in status responses.
-- [ ] Ensure `search_claude_docs("agent sdk")` surfaces Claude Code Agent SDK pages.
-- [ ] Ensure `read_claude_doc("agent-sdk/overview")` works after refresh.
-- [ ] Update README, architecture, and contributing documentation for multi-source behavior.
-- [ ] Add deterministic tests for Platform plus Claude Code source coverage.
+- [x] Add `https://code.claude.com/docs/llms.txt` to the default source indexes.
+- [x] Support plural source index configuration while preserving single-source compatibility.
+- [x] Allow official Markdown pages from both `platform.claude.com` and `code.claude.com`.
+- [x] Refresh all configured source indexes with partial-success error reporting.
+- [x] Expose canonical `sourceIndexUrls` in status responses.
+- [x] Ensure `search_claude_docs("agent sdk")` surfaces Claude Code Agent SDK pages.
+- [x] Ensure `read_claude_doc("agent-sdk/overview")` works after refresh.
+- [x] Update README, architecture, and contributing documentation for multi-source behavior.
+- [x] Add deterministic tests for Platform plus Claude Code source coverage.
 
 ## Open Decisions
 

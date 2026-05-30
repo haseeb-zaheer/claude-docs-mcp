@@ -115,9 +115,10 @@ These are not required for the first usable MCP release because refresh and stat
 
 ### Source Discovery
 
-Primary source:
+Default sources:
 
 - `https://platform.claude.com/llms.txt`
+- `https://code.claude.com/docs/llms.txt`
 
 Secondary sources:
 
@@ -126,7 +127,7 @@ Secondary sources:
 
 Responsibilities:
 
-- Fetch the source index.
+- Fetch configured source indexes.
 - Parse Markdown links to documentation `.md` files.
 - Normalize URLs and slugs.
 - Detect newly added, changed, or removed pages.
@@ -140,7 +141,7 @@ Concrete source records contain:
 - `markdownUrl`: normalized `.md` URL without query/hash.
 - `canonicalUrl`: `markdownUrl` without the `.md` suffix.
 
-Accepted page URLs must be HTTPS, hosted by `platform.claude.com`, under `/docs/`, outside `/api/`, and end in `.md`.
+Accepted page URLs must be HTTPS, hosted by `platform.claude.com` or `code.claude.com`, under `/docs/`, outside `/api/`, and end in `.md`. Localhost and fixture origins are allowed only when the source index is served from that origin.
 
 ### Fetcher
 
@@ -248,7 +249,7 @@ Default cache location should be outside the repository:
 
 Refresh model:
 
-- Index refresh discovers the current page list from `llms.txt`.
+- Index refresh discovers the current page list from all configured `llms.txt` source indexes.
 - Content refresh fetches pages using conditional HTTP.
 - Search should use local cache first.
 - Users can manually refresh via MCP tool.
@@ -260,6 +261,7 @@ Refresh modes:
 - `full`: discovers pages and attempts all selected active pages, still sending conditional headers when available.
 
 Refresh runs persist discovered, fetched, unchanged, failed, skipped, and indexed counts.
+If one configured source index fails, refresh continues with the sources that succeeded and records the failed source URL in the summary errors.
 
 ## Error Handling
 
@@ -299,7 +301,7 @@ The MCP protocol suite runs with:
 npm run test:mcp
 ```
 
-It builds the server, starts `node dist/cli/index.js` over stdio with a temp cache, serves a local fixture `llms.txt` plus Markdown docs, and validates JSON-RPC `initialize`, `tools/list`, and `tools/call` behavior for the five tools. It covers first-run `needsRefresh`, refresh summaries, list filtering, search relevance, read by slug/URL/chunk ID, section extraction, truncation, validation errors, upstream failures, and stdout protocol cleanliness.
+It builds the server, starts `node dist/cli/index.js` over stdio with a temp cache, serves local fixture source indexes plus Markdown docs, and validates JSON-RPC `initialize`, `tools/list`, and `tools/call` behavior for the five tools. It covers first-run `needsRefresh`, refresh summaries, multi-source discovery, list filtering, search relevance, read by slug/URL/chunk ID, section extraction, truncation, validation errors, upstream failures, and stdout protocol cleanliness.
 
 Live upstream validation is explicitly gated:
 
@@ -307,7 +309,7 @@ Live upstream validation is explicitly gated:
 RUN_LIVE_MCP_TESTS=1 npm run test:live
 ```
 
-This uses a temp cache and the real `https://platform.claude.com/llms.txt` source. It validates refresh, status, list, read, and search flows with broad stable topics such as Messages, tool use, prompt caching, and structured outputs. Assertions check official Claude docs URLs, non-empty readable Markdown, and broad relevance terms instead of brittle exact ranking.
+This uses a temp cache and the real Platform plus Claude Code source indexes. It validates refresh, status, list, read, and search flows with broad stable topics such as Messages, tool use, prompt caching, structured outputs, and Agent SDK. Assertions check official Claude docs URLs, non-empty readable Markdown, and broad relevance terms instead of brittle exact ranking.
 
 Codex-client validation is also explicitly gated:
 

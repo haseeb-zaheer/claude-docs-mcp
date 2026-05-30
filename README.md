@@ -8,7 +8,7 @@ Linux is the primary developed and tested platform. macOS and Windows may work, 
 
 ## What It Does
 
-- Discovers public Claude docs from `https://platform.claude.com/llms.txt`.
+- Discovers public Claude docs from `https://platform.claude.com/llms.txt` and `https://code.claude.com/docs/llms.txt`.
 - Fetches linked Markdown pages with conditional HTTP caching.
 - Stores metadata, content, and a full-text search index in local SQLite.
 - Searches both fetched content chunks and discovered page metadata.
@@ -26,7 +26,7 @@ Search is cache-first. On a fresh install, call `refresh_claude_docs` first. The
 - `results`: focused content chunk matches from fetched and indexed Markdown pages.
 - `pageSuggestions`: page-level matches from discovered titles, slugs, descriptions, and section paths.
 
-Use `pageSuggestions` for discovery when a user-language query points at a page but chunk search is sparse. For example, search `claude agent sdk`, inspect suggestions such as `Tool Runner (SDK)`, then call `read_claude_doc` with the suggestion slug or Markdown URL.
+Use `pageSuggestions` for discovery when a user-language query points at a page but chunk search is sparse. For example, search `agent sdk`, inspect suggestions such as `Agent SDK overview`, then call `read_claude_doc` with the suggestion slug or Markdown URL.
 
 ## Install From Source
 
@@ -56,9 +56,12 @@ node dist/cli/index.js \
   --cache-dir ~/.cache/claude-docs-mcp \
   --concurrency 3 \
   --source-index-url https://platform.claude.com/llms.txt \
+  --source-index-url https://code.claude.com/docs/llms.txt \
   --log-level warn \
   --no-background-refresh
 ```
+
+By default the server indexes both official Claude docs areas. Repeating `--source-index-url` overrides the default source list, which is mainly useful for tests or custom mirrors. The equivalent env override is `CLAUDE_DOCS_MCP_SOURCE_INDEX_URLS` with comma-separated URLs; the legacy `CLAUDE_DOCS_MCP_SOURCE_INDEX_URL` still works for a single custom source.
 
 ## MCP Client Config
 
@@ -115,9 +118,9 @@ Use an absolute path to `dist/cli/index.js`.
 
 Example discovery flow:
 
-1. Call `search_claude_docs` with `query: "claude agent sdk"`.
-2. Check `pageSuggestions` for a page such as `Tool Runner (SDK)`.
-3. Call `read_claude_doc` with `url_or_slug: "claude-code/sdk/tool-runner"`.
+1. Call `search_claude_docs` with `query: "agent sdk"`.
+2. Check `pageSuggestions` for a page such as `Agent SDK overview`.
+3. Call `read_claude_doc` with `url_or_slug: "agent-sdk/overview"`.
 
 ## Cache Location
 
@@ -147,7 +150,7 @@ RUN_CODEX_MCP_TESTS=1 npm run test:codex
 ```
 
 - `test:mcp` is deterministic. It starts the built stdio server against a local fixture docs mirror and validates MCP initialization, tool listing, tool calls, validation errors, refresh/read/search/list behavior, and stdout protocol cleanliness.
-- `test:live` is opt-in. It uses a temp cache and the real `https://platform.claude.com/llms.txt` source to validate refresh, status, list, read, and search flows against official Claude docs.
+- `test:live` is opt-in. It uses a temp cache and the real Platform plus Claude Code source indexes to validate refresh, status, list, read, and search flows against official Claude docs.
 - `test:codex` is opt-in. It launches `codex exec --json --ephemeral` with temporary MCP config overrides and checks that Codex uses the local MCP server and cites official Claude docs URLs.
 
 The live and Codex tests are intentionally excluded from default CI-style `npm test` because they depend on network access, upstream documentation, local Codex auth, and model behavior.
