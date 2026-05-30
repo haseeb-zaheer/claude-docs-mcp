@@ -11,6 +11,7 @@ Linux is the primary developed and tested platform. macOS and Windows may work, 
 - Discovers public Claude docs from `https://platform.claude.com/llms.txt`.
 - Fetches linked Markdown pages with conditional HTTP caching.
 - Stores metadata, content, and a full-text search index in local SQLite.
+- Searches both fetched content chunks and discovered page metadata.
 - Exposes five MCP tools over stdio:
   - `search_claude_docs`
   - `read_claude_doc`
@@ -19,6 +20,13 @@ Linux is the primary developed and tested platform. macOS and Windows may work, 
   - `get_claude_docs_status`
 
 Search is cache-first. On a fresh install, call `refresh_claude_docs` first. The server does not run a hidden full crawl before the first search.
+
+`search_claude_docs` returns a hybrid response:
+
+- `results`: focused content chunk matches from fetched and indexed Markdown pages.
+- `pageSuggestions`: page-level matches from discovered titles, slugs, descriptions, and section paths.
+
+Use `pageSuggestions` for discovery when a user-language query points at a page but chunk search is sparse. For example, search `claude agent sdk`, inspect suggestions such as `Tool Runner (SDK)`, then call `read_claude_doc` with the suggestion slug or Markdown URL.
 
 ## Install From Source
 
@@ -102,7 +110,14 @@ Use an absolute path to `dist/cli/index.js`.
 3. Restart or reload the client.
 4. Run `get_claude_docs_status`.
 5. Run `refresh_claude_docs` with the default `changed` mode.
-6. Use `search_claude_docs` and `read_claude_doc`.
+6. Use `search_claude_docs` and inspect both `results` and `pageSuggestions`.
+7. Call `read_claude_doc` with the best chunk ID, page slug, canonical URL, or Markdown URL.
+
+Example discovery flow:
+
+1. Call `search_claude_docs` with `query: "claude agent sdk"`.
+2. Check `pageSuggestions` for a page such as `Tool Runner (SDK)`.
+3. Call `read_claude_doc` with `url_or_slug: "claude-code/sdk/tool-runner"`.
 
 ## Cache Location
 

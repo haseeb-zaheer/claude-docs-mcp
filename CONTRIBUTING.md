@@ -20,6 +20,8 @@ Run the deterministic MCP protocol suite when changing tools, stdio behavior, so
 npm run test:mcp
 ```
 
+Search behavior changes should include focused unit tests plus MCP protocol coverage when the public tool response shape changes. Keep `search_claude_docs.results` backward compatible, and add assertions for `pageSuggestions` when changing page metadata discovery or ranking.
+
 Run the live Claude docs suite before release-oriented changes or when validating against the current official docs index:
 
 ```bash

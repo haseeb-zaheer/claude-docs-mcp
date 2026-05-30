@@ -73,7 +73,12 @@ Tool responses return JSON-formatted text content for broad MCP client compatibi
 }
 ```
 
-`search_claude_docs` is cache-first. If no local index exists, it returns `needsRefresh: true` with a message telling the user to call `refresh_claude_docs`; it does not perform a hidden full crawl.
+`search_claude_docs` is cache-first. If no local source index exists, it returns `needsRefresh: true` with a message telling the user to call `refresh_claude_docs`; it does not perform a hidden full crawl.
+
+Search responses include:
+
+- `results`: backward-compatible chunk search results.
+- `pageSuggestions`: page metadata matches from known documentation titles, slugs, descriptions, and section paths.
 
 `read_claude_doc` accepts a slug, canonical URL, Markdown URL, or search chunk ID. If the page is known but content is missing, it fetches and indexes that page only.
 
@@ -206,13 +211,24 @@ Initial chunking strategy:
 
 ### Search
 
-Initial strategy:
+Current strategy:
 
 - SQLite FTS5 over chunk title, heading path, and content.
-- Boost title and heading matches.
-- Return focused snippets and official URLs.
+- Boost title and heading matches for chunk results.
+- Return focused snippets and official URLs in the backward-compatible `results` array.
 - Query terms are normalized into safe FTS prefix tokens.
-- Results are limited to `8` by default and capped at `20`.
+- Chunk results are limited to `8` by default and capped at `20`.
+- Page metadata search ranks active pages by deterministic token overlap against title, slug, description, and section path.
+- Page suggestions prefer exact title phrase matches, then title token matches, then slug/path matches, then description and section path matches.
+- Page suggestions include official URLs, cache/index flags, matched terms, and a short match reason.
+- Page suggestions are capped separately at `10` and can appear even when chunk results are empty or sparse.
+- The optional `section` filter applies to both chunk results and page suggestions.
+
+Agent workflow:
+
+1. Call `search_claude_docs`, for example with `query: "claude agent sdk"`.
+2. Inspect `results` for specific content snippets and `pageSuggestions` for page-level discovery.
+3. Call `read_claude_doc` with the selected page suggestion slug, canonical URL, Markdown URL, or a chunk ID.
 
 Potential later strategy:
 
