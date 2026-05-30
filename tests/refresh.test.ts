@@ -20,6 +20,7 @@ describe("refreshClaudeDocs", () => {
     const summary = await refreshClaudeDocs({
       store,
       mode: "index-only",
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
       fetchImpl: fixtureFetch(),
       now: fixedNow
     });
@@ -38,6 +39,7 @@ describe("refreshClaudeDocs", () => {
     const summary = await refreshClaudeDocs({
       store,
       mode: "changed",
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
       fetchImpl: fixtureFetch(),
       retryDelayMs: 0,
       now: fixedNow
@@ -81,12 +83,19 @@ describe("refreshClaudeDocs", () => {
 
   it("uses conditional headers and records unchanged pages", async () => {
     const store = openTempStore();
-    await refreshClaudeDocs({ store, mode: "changed", fetchImpl: fixtureFetch(), retryDelayMs: 0 });
+    await refreshClaudeDocs({
+      store,
+      mode: "changed",
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
+      fetchImpl: fixtureFetch(),
+      retryDelayMs: 0
+    });
 
     const seenHeaders: string[] = [];
     const summary = await refreshClaudeDocs({
       store,
       mode: "changed",
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
       retryDelayMs: 0,
       fetchImpl: async (input, init) => {
         const url = String(input);
@@ -110,6 +119,7 @@ describe("refreshClaudeDocs", () => {
       store,
       mode: "changed",
       maxPages: 1,
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
       retryDelayMs: 0,
       fetchImpl: async (input) => {
         const url = String(input);
@@ -135,6 +145,7 @@ describe("refreshClaudeDocs", () => {
       store,
       mode: "changed",
       concurrency: 1,
+      sourceIndexUrl: "https://platform.claude.com/llms.txt",
       retryDelayMs: 0,
       fetchImpl: async (input) => {
         const url = String(input);

@@ -9,7 +9,7 @@ interface CliOptions {
   command: "serve";
   cacheDir?: string;
   concurrency?: number;
-  sourceIndexUrl?: string;
+  sourceIndexUrls?: string[];
   logLevel?: LogLevel;
   backgroundRefresh?: boolean;
 }
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   const runtime = createClaudeDocsServer({
     cacheDir: options.cacheDir,
     concurrency: options.concurrency,
-    sourceIndexUrl: options.sourceIndexUrl,
+    sourceIndexUrls: options.sourceIndexUrls,
     logLevel: options.logLevel,
     backgroundRefresh: options.backgroundRefresh
   });
@@ -54,7 +54,7 @@ function parseArgs(args: string[]): CliOptions {
         options.concurrency = Number.parseInt(requireValue(arg, remaining.shift()), 10);
         break;
       case "--source-index-url":
-        options.sourceIndexUrl = requireValue(arg, remaining.shift());
+        options.sourceIndexUrls = [...(options.sourceIndexUrls ?? []), requireValue(arg, remaining.shift())];
         break;
       case "--log-level":
         options.logLevel = requireValue(arg, remaining.shift()) as LogLevel;
@@ -93,7 +93,7 @@ Starts the Claude Docs MCP server over stdio.
 Options:
   --cache-dir <path>
   --concurrency <n>
-  --source-index-url <url>
+  --source-index-url <url>  May be repeated to override the default source list.
   --log-level <silent|error|warn|info|debug>
   --no-background-refresh
 `;

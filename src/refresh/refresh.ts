@@ -1,8 +1,9 @@
-import { DEFAULT_FETCH_CONCURRENCY, DEFAULT_SOURCE_INDEX_URL } from "../config/defaults.js";
+import { DEFAULT_FETCH_CONCURRENCY, DEFAULT_SOURCE_INDEX_URLS } from "../config/defaults.js";
 import { fetchDocumentationSourceIndex } from "../docs/source.js";
 import type { DocsStore, StoredPage } from "../store/database.js";
 import { fetchMarkdownPage } from "../fetch/markdown.js";
 import { indexPageContent } from "../index/indexer.js";
+import type { DocumentationPageSource } from "../docs/source.js";
 
 export type RefreshMode = "index-only" | "changed" | "full";
 
@@ -10,6 +11,7 @@ export interface RefreshOptions {
   store: DocsStore;
   mode: RefreshMode;
   sourceIndexUrl?: string;
+  sourceIndexUrls?: string[];
   maxPages?: number;
   concurrency?: number;
   fetchImpl?: typeof fetch;
@@ -29,9 +31,10 @@ export interface RefreshSummary {
 }
 
 export async function refreshClaudeDocs(options: RefreshOptions): Promise<RefreshSummary> {
-  const sourceUrl = options.sourceIndexUrl ?? DEFAULT_SOURCE_INDEX_URL;
+  const sourceUrls = resolveSourceIndexUrls(options);
+  const runSourceUrl = sourceUrls.join(",");
   const now = options.now ?? (() => new Date());
-  const runId = options.store.startRefreshRun({ mode: options.mode, sourceUrl }, now());
+  const runId = options.store.startRefreshRun({ mode: options.mode, sourceUrl: runSourceUrl }, now());
   const summary: RefreshSummary = {
     mode: options.mode,
     discovered: 0,
@@ -44,16 +47,13 @@ export async function refreshClaudeDocs(options: RefreshOptions): Promise<Refres
   };
 
   try {
-    const sourceIndex = await fetchDocumentationSourceIndex({
-      sourceUrl,
-      fetchImpl: options.fetchImpl
-    });
-    const discoveredPages = options.maxPages
-      ? sourceIndex.pages.slice(0, options.maxPages)
-      : sourceIndex.pages;
+    const discoveredPages = await discoverPages(options, sourceUrls, summary);
+    const limitedPages = options.maxPages ? discoveredPages.slice(0, options.maxPages) : discoveredPages;
+    summary.discovered = limitedPages.length;
 
-    summary.discovered = discoveredPages.length;
-    options.store.upsertDiscoveredPages(discoveredPages, sourceUrl, now());
+    for (const [sourceUrl, pages] of groupPagesBySource(limitedPages)) {
+      options.store.upsertDiscoveredPages(pages, sourceUrl, now());
+    }
 
     if (options.mode === "index-only") {
       summary.skipped = discoveredPages.length;
@@ -123,6 +123,45 @@ export async function refreshClaudeDocs(options: RefreshOptions): Promise<Refres
       now()
     );
   }
+}
+
+interface DiscoveredSourcePage {
+  sourceUrl: string;
+  page: DocumentationPageSource;
+}
+
+async function discoverPages(
+  options: RefreshOptions,
+  sourceUrls: string[],
+  summary: RefreshSummary
+): Promise<DiscoveredSourcePage[]> {
+  const pages: DiscoveredSourcePage[] = [];
+  for (const sourceUrl of sourceUrls) {
+    try {
+      const sourceIndex = await fetchDocumentationSourceIndex({
+        sourceUrl,
+        fetchImpl: options.fetchImpl
+      });
+      pages.push(...sourceIndex.pages.map((page) => ({ sourceUrl, page })));
+    } catch (error) {
+      summary.failed += 1;
+      summary.errors.push(`${sourceUrl}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return pages;
+}
+
+function groupPagesBySource(pages: DiscoveredSourcePage[]): Map<string, DocumentationPageSource[]> {
+  const grouped = new Map<string, DocumentationPageSource[]>();
+  for (const { sourceUrl, page } of pages) {
+    grouped.set(sourceUrl, [...(grouped.get(sourceUrl) ?? []), page]);
+  }
+  return grouped;
+}
+
+function resolveSourceIndexUrls(options: RefreshOptions): string[] {
+  const urls = options.sourceIndexUrls ?? (options.sourceIndexUrl ? [options.sourceIndexUrl] : DEFAULT_SOURCE_INDEX_URLS);
+  return [...new Set(urls.map((url) => url.trim()).filter(Boolean))];
 }
 
 async function mapWithConcurrency<T>(

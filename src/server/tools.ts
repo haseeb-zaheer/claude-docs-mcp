@@ -84,7 +84,7 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
       }
     },
     async ({ url_or_slug: identifier, section, max_chars: maxChars }) => {
-      const page = await resolvePage(store, identifier, config.sourceIndexUrl, fetchImpl);
+      const page = await resolvePage(store, identifier, config.sourceIndexUrls, fetchImpl);
       if (!page) {
         return jsonText({
           found: false,
@@ -178,7 +178,7 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
         mode: mode as RefreshMode,
         maxPages,
         concurrency: concurrency ?? config.concurrency,
-        sourceIndexUrl: config.sourceIndexUrl,
+        sourceIndexUrls: config.sourceIndexUrls,
         fetchImpl
       });
       return jsonText({ summary, status: statusPayload(store, config) });
@@ -219,7 +219,7 @@ function jsonText(value: unknown) {
 async function resolvePage(
   store: DocsStore,
   identifier: string,
-  sourceIndexUrl: string,
+  sourceIndexUrls: string[],
   fetchImpl?: typeof fetch
 ): Promise<StoredPage | undefined> {
   const direct = store.findPage(identifier) ?? store.findPageByChunkId(identifier);
@@ -238,7 +238,7 @@ async function resolvePage(
   await refreshClaudeDocs({
     store,
     mode: "index-only",
-    sourceIndexUrl,
+    sourceIndexUrls,
     maxPages: undefined,
     fetchImpl
   });
@@ -345,6 +345,7 @@ function statusPayload(store: DocsStore, config: RuntimeConfig) {
     stale,
     needsRefresh: status.pageCount === 0 || status.indexedChunkCount === 0,
     sourceIndexUrl: config.sourceIndexUrl,
+    sourceIndexUrls: config.sourceIndexUrls,
     refreshIntervalHours: config.refreshIntervalHours,
     backgroundRefresh: config.backgroundRefresh,
     platformSupport: "Linux-first. macOS and Windows may work but are not primary supported platforms yet."

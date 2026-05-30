@@ -19,6 +19,7 @@ export interface FetchSourceIndexOptions {
   allowedMarkdownOrigins?: string[];
 }
 
+const DEFAULT_ALLOWED_MARKDOWN_ORIGINS = ["https://platform.claude.com", "https://code.claude.com"];
 const MARKDOWN_LINK_PATTERN =
   /[-*]\s+\[([^\]]+)\]\((https?:\/\/[^)\s]+\.md(?:[?#][^)\s]+)?)\)(?:\s+-\s+(.+))?/g;
 
@@ -39,7 +40,7 @@ export async function fetchDocumentationSourceIndex(
       fetchedAt: new Date(),
       sourceUrl: options.sourceUrl
     },
-    { allowedMarkdownOrigins: options.allowedMarkdownOrigins ?? sourceOrigin(options.sourceUrl) }
+    { allowedMarkdownOrigins: options.allowedMarkdownOrigins ?? defaultAllowedOrigins(options.sourceUrl) }
   );
 }
 
@@ -91,7 +92,10 @@ export function parseDocumentationSourceIndex(
   };
 }
 
-export function isAllowedMarkdownDocsUrl(url: string, allowedOrigins: string[] = []): boolean {
+export function isAllowedMarkdownDocsUrl(
+  url: string,
+  allowedOrigins: string[] = DEFAULT_ALLOWED_MARKDOWN_ORIGINS
+): boolean {
   try {
     const parsed = new URL(url);
     const allowedOrigin = parsed.origin === "https://platform.claude.com" || allowedOrigins.includes(parsed.origin);
@@ -129,6 +133,10 @@ function normalizeUrl(rawUrl: string): string {
 
 function cleanInlineText(text: string): string {
   return text.replace(/`/g, "").trim();
+}
+
+function defaultAllowedOrigins(rawUrl: string): string[] {
+  return [...new Set([...DEFAULT_ALLOWED_MARKDOWN_ORIGINS, ...sourceOrigin(rawUrl)])];
 }
 
 function sourceOrigin(rawUrl: string): string[] {
