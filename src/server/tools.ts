@@ -47,12 +47,16 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
     "search_claude_docs",
     {
       title: "Search Claude Docs",
-      description: "Search cached Claude documentation chunks. Cache-first by default.",
+      description:
+        "Search local Platform and Claude Code docs. Returns chunk results plus pageSuggestions; read a suggested page with read_claude_doc.",
       inputSchema: {
-        query: z.string().min(1),
-        limit: z.number().int().min(1).max(20).optional(),
-        section: z.string().min(1).optional(),
-        freshness: z.enum(["cache-first", "refresh-if-stale"]).optional()
+        query: z.string().min(1).describe("Natural-language query, for example 'agent sdk' or 'prompt caching'."),
+        limit: z.number().int().min(1).max(20).optional().describe("Maximum chunk results to return."),
+        section: z.string().min(1).optional().describe("Optional section/path filter, for example 'Agent SDK'."),
+        freshness: z
+          .enum(["cache-first", "refresh-if-stale"])
+          .optional()
+          .describe("Cache mode. If needsRefresh is true, run refresh_claude_docs.")
       }
     },
     async ({ query, limit = 8, section, freshness = "cache-first" }) => {
@@ -76,11 +80,15 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
     "read_claude_doc",
     {
       title: "Read Claude Doc",
-      description: "Read a cached Claude documentation page by slug, canonical URL, Markdown URL, or search chunk ID.",
+      description:
+        "Read a Claude docs page by slug, URL, or chunk ID. Known pages are fetched and indexed on demand if needed.",
       inputSchema: {
-        url_or_slug: z.string().min(1),
-        section: z.string().min(1).optional(),
-        max_chars: z.number().int().min(1).max(MAX_READ_CHARS).optional()
+        url_or_slug: z
+          .string()
+          .min(1)
+          .describe("Page slug, canonical URL, Markdown URL, or search chunk ID, such as 'agent-sdk/overview'."),
+        section: z.string().min(1).optional().describe("Optional heading text to return a focused section."),
+        max_chars: z.number().int().min(1).max(MAX_READ_CHARS).optional().describe("Maximum Markdown characters.")
       }
     },
     async ({ url_or_slug: identifier, section, max_chars: maxChars }) => {
@@ -129,11 +137,12 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
     "list_claude_docs",
     {
       title: "List Claude Docs",
-      description: "List known Claude documentation pages from the local source index.",
+      description:
+        "List known docs pages and cache/index availability. Use search_claude_docs for ranked content search.",
       inputSchema: {
-        section: z.string().min(1).optional(),
-        query: z.string().min(1).optional(),
-        limit: z.number().int().min(1).max(200).optional()
+        section: z.string().min(1).optional().describe("Optional filter over source section paths."),
+        query: z.string().min(1).optional().describe("Optional filter over slug, title, and description."),
+        limit: z.number().int().min(1).max(200).optional().describe("Maximum pages to return.")
       }
     },
     async ({ section, query, limit }) => {
@@ -165,11 +174,15 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
     "refresh_claude_docs",
     {
       title: "Refresh Claude Docs",
-      description: "Refresh the local Claude documentation source index and page cache.",
+      description:
+        "Refresh official docs sources and local cache. Use index-only for fast discovery, changed for normal updates.",
       inputSchema: {
-        mode: z.enum(["index-only", "changed", "full"]).optional(),
-        max_pages: z.number().int().min(1).max(10_000).optional(),
-        concurrency: z.number().int().min(1).max(20).optional()
+        mode: z
+          .enum(["index-only", "changed", "full"])
+          .optional()
+          .describe("index-only discovers pages; changed fetches updated content; full attempts all active pages."),
+        max_pages: z.number().int().min(1).max(10_000).optional().describe("Optional cap on pages processed."),
+        concurrency: z.number().int().min(1).max(20).optional().describe("Concurrent Markdown fetches.")
       }
     },
     async ({ mode = "changed", max_pages: maxPages, concurrency }) => {
@@ -189,7 +202,7 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
     "get_claude_docs_status",
     {
       title: "Get Claude Docs Status",
-      description: "Report local cache, index, freshness, and source status for Claude documentation."
+      description: "Report cache path, source indexes, page/content/chunk counts, freshness, and refresh need."
     },
     async () => jsonText(statusPayload(store, config))
   );
