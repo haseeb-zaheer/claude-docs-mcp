@@ -84,7 +84,7 @@ Search responses include:
 
 `refresh_claude_docs` defaults to `changed`, uses conservative concurrency, and returns refresh counts plus cache status.
 
-`get_claude_docs_status` reports cache directory, page and chunk counts, freshness, source URL, background refresh setting, and the Linux-first support note.
+`get_claude_docs_status` reports cache directory, page and chunk counts, freshness, configured source indexes, background refresh setting, and the Linux-first support note.
 
 ### Executable Entrypoint
 
@@ -101,9 +101,14 @@ Implemented server flags:
 
 - `--cache-dir <path>`
 - `--concurrency <n>`
-- `--source-index-url <url>`
+- `--source-index-url <url>`; may be repeated to override the default source list
 - `--log-level <silent|error|warn|info|debug>`
 - `--no-background-refresh`
+
+Source index environment overrides:
+
+- `CLAUDE_DOCS_MCP_SOURCE_INDEX_URLS`: comma-separated source index URLs.
+- `CLAUDE_DOCS_MCP_SOURCE_INDEX_URL`: legacy single-source override.
 
 Deferred convenience commands:
 
@@ -220,14 +225,16 @@ Current strategy:
 - Query terms are normalized into safe FTS prefix tokens.
 - Chunk results are limited to `8` by default and capped at `20`.
 - Page metadata search ranks active pages by deterministic token overlap against title, slug, description, and section path.
+- Page metadata ranking boosts multi-term coverage so focused matches like Agent SDK pages beat broad one-token matches.
 - Page suggestions prefer exact title phrase matches, then title token matches, then slug/path matches, then description and section path matches.
+- Simple plural token variants are matched so paths such as `agents-and-tools` can satisfy `agent`.
 - Page suggestions include official URLs, cache/index flags, matched terms, and a short match reason.
 - Page suggestions are capped separately at `10` and can appear even when chunk results are empty or sparse.
 - The optional `section` filter applies to both chunk results and page suggestions.
 
 Agent workflow:
 
-1. Call `search_claude_docs`, for example with `query: "claude agent sdk"`.
+1. Call `search_claude_docs`, for example with `query: "agent sdk"`.
 2. Inspect `results` for specific content snippets and `pageSuggestions` for page-level discovery.
 3. Call `read_claude_doc` with the selected page suggestion slug, canonical URL, Markdown URL, or a chunk ID.
 
