@@ -58,6 +58,36 @@ Ask for valid JSON and validate it in your application.
 `
   },
   {
+    path: "/docs/en/claude-code/sdk/tool-runner.md",
+    title: "Tool Runner (SDK)",
+    section: "Claude Code SDK",
+    description: "Run tools through the Claude Agent SDK.",
+    markdown: `# Tool Runner (SDK)
+
+Execute SDK tool calls in agent workflows.
+`
+  },
+  {
+    path: "/docs/en/build-with-claude/tool-use-agent.md",
+    title: "Tutorial: Build a tool-using agent",
+    section: "Build with Claude",
+    description: "Create a Claude agent with SDK tool use patterns.",
+    markdown: `# Tutorial: Build a tool-using agent
+
+Build an agent that calls tools with Claude.
+`
+  },
+  {
+    path: "/docs/en/claude-code/agent-skills.md",
+    title: "Agent Skills",
+    section: "Claude Code",
+    description: "Package agent skills for Claude Code.",
+    markdown: `# Agent Skills
+
+Define reusable agent capabilities.
+`
+  },
+  {
     path: "/docs/en/build-with-claude/broken.md",
     title: "Broken fixture",
     section: "Build with Claude",
@@ -120,18 +150,18 @@ describe("MCP stdio protocol", () => {
       );
       expect(refresh.summary).toMatchObject({
         mode: "changed",
-        discovered: 4,
-        fetched: 3,
+        discovered: 7,
+        fetched: 6,
         failed: 1,
-        indexed: 3
+        indexed: 6
       });
       expect(refresh.summary.errors[0]).toContain("broken");
       expect(refresh.summary.errors[0]).toContain("HTTP 503");
       expect(refresh.status.needsRefresh).toBe(false);
 
       const docs = await callTool<ListPayload>(runtime.client, "list_claude_docs", { section: "Build", limit: 10 });
-      expect(docs.count).toBe(4);
-      expect(docs.pages.filter((page) => page.hasContent)).toHaveLength(3);
+      expect(docs.count).toBe(5);
+      expect(docs.pages.filter((page) => page.hasContent)).toHaveLength(4);
       expect(docs.pages.map((page) => page.slug)).toContain("build-with-claude/messages");
 
       const filtered = await callTool<ListPayload>(runtime.client, "list_claude_docs", {
@@ -152,6 +182,23 @@ describe("MCP stdio protocol", () => {
         markdownUrl: `${fixture.baseUrl}/docs/en/build-with-claude/messages.md`
       });
       expect(search.results[0].snippet.toLowerCase()).toContain("tool");
+
+      const discoverySearch = await callTool<SearchPayload>(runtime.client, "search_claude_docs", {
+        query: "claude agent sdk",
+        limit: 5
+      });
+      expect(discoverySearch.pageSuggestions[0]).toMatchObject({
+        title: "Tool Runner (SDK)",
+        slug: "claude-code/sdk/tool-runner",
+        canonicalUrl: `${fixture.baseUrl}/docs/en/claude-code/sdk/tool-runner`,
+        markdownUrl: `${fixture.baseUrl}/docs/en/claude-code/sdk/tool-runner.md`,
+        hasContent: true,
+        hasIndex: true,
+        matchedTerms: expect.arrayContaining(["claude", "sdk"])
+      });
+      expect(discoverySearch.pageSuggestions.map((page) => page.title)).toEqual(
+        expect.arrayContaining(["Tool Runner (SDK)", "Tutorial: Build a tool-using agent"])
+      );
 
       await expectRead(runtime, "build-with-claude/messages");
       await expectRead(runtime, `${fixture.baseUrl}/docs/en/build-with-claude/messages.md`);
@@ -257,6 +304,15 @@ interface SearchPayload {
     title: string;
     snippet: string;
     markdownUrl: string;
+  }>;
+  pageSuggestions: Array<{
+    title: string;
+    slug: string;
+    canonicalUrl: string;
+    markdownUrl: string;
+    hasContent: boolean;
+    hasIndex: boolean;
+    matchedTerms: string[];
   }>;
 }
 

@@ -76,7 +76,7 @@ describe("indexing and search", () => {
     });
 
     expect(indexPageContent(store, page.slug)?.chunkCount).toBe(2);
-    const results = searchDocumentation(store, { query: "web search", limit: 5 });
+    const { results } = searchDocumentation(store, { query: "web search", limit: 5 });
 
     expect(results[0]).toMatchObject({
       title: "Features overview",
@@ -115,9 +115,91 @@ describe("indexing and search", () => {
     indexPageContent(store, titlePage.slug);
     indexPageContent(store, bodyPage.slug);
 
-    expect(searchDocumentation(store, { query: "tool search", limit: 2 })[0].markdownUrl).toBe(
+    expect(searchDocumentation(store, { query: "tool search", limit: 2 }).results[0].markdownUrl).toBe(
       titlePage.markdownUrl
     );
+    store.close();
+  });
+
+  it("suggests pages from active metadata even when content is not fetched", () => {
+    const store = openTempStore();
+    const sdkPage = {
+      ...makePage("claude-code/sdk/tool-runner", "Tool Runner (SDK)", ["English", "Claude Code SDK"]),
+      description: "Run tools through the Claude Agent SDK."
+    };
+    const tutorialPage = {
+      ...makePage("build-with-claude/tool-use-agent", "Tutorial: Build a tool-using agent"),
+      description: "Create a Claude agent with tool use patterns and SDK concepts."
+    };
+    const skillsPage = makePage("claude-code/agent-skills", "Agent Skills", ["English", "Claude Code"]);
+    store.upsertDiscoveredPages(
+      [sdkPage, tutorialPage, skillsPage],
+      "https://platform.claude.com/llms.txt",
+      new Date("2026-05-30T00:00:00Z")
+    );
+
+    const { results, pageSuggestions } = searchDocumentation(store, { query: "claude agent sdk", limit: 5 });
+
+    expect(results).toEqual([]);
+    expect(pageSuggestions[0]).toMatchObject({
+      title: "Tool Runner (SDK)",
+      slug: sdkPage.slug,
+      hasContent: false,
+      hasIndex: false,
+      matchedTerms: expect.arrayContaining(["claude", "sdk"])
+    });
+    expect(pageSuggestions.map((page) => page.title)).toContain("Tutorial: Build a tool-using agent");
+    expect(pageSuggestions[0].canonicalUrl).toBe(sdkPage.canonicalUrl);
+    expect(pageSuggestions[0].markdownUrl).toBe(sdkPage.markdownUrl);
+    store.close();
+  });
+
+  it("returns multiple agent sdk page suggestions and applies section filters", () => {
+    const store = openTempStore();
+    const sdkPage = makePage("claude-code/sdk/tool-runner", "Tool Runner (SDK)", ["English", "Claude Code SDK"]);
+    const tutorialPage = {
+      ...makePage("build-with-claude/tool-use-agent", "Tutorial: Build a tool-using agent"),
+      description: "Create a Claude agent with SDK tool calls."
+    };
+    store.upsertDiscoveredPages(
+      [sdkPage, tutorialPage],
+      "https://platform.claude.com/llms.txt",
+      new Date("2026-05-30T00:00:00Z")
+    );
+
+    const allSuggestions = searchDocumentation(store, { query: "agent sdk", limit: 5 }).pageSuggestions;
+    expect(allSuggestions.map((page) => page.title)).toEqual(
+      expect.arrayContaining(["Tool Runner (SDK)", "Tutorial: Build a tool-using agent"])
+    );
+
+    const filteredSuggestions = searchDocumentation(store, {
+      query: "agent sdk",
+      section: "Messages",
+      limit: 5
+    }).pageSuggestions;
+    expect(filteredSuggestions.map((page) => page.slug)).toEqual([tutorialPage.slug]);
+
+    const missingSection = searchDocumentation(store, {
+      query: "agent sdk",
+      section: "Admin",
+      limit: 5
+    }).pageSuggestions;
+    expect(missingSection).toEqual([]);
+    store.close();
+  });
+
+  it("handles low-signal metadata queries without page suggestions", () => {
+    const store = openTempStore();
+    store.upsertDiscoveredPages(
+      [makePage("build-with-claude/overview", "Overview")],
+      "https://platform.claude.com/llms.txt",
+      new Date("2026-05-30T00:00:00Z")
+    );
+
+    expect(searchDocumentation(store, { query: "!!!", limit: 5 })).toMatchObject({
+      results: [],
+      pageSuggestions: []
+    });
     store.close();
   });
 
@@ -152,13 +234,13 @@ function openTempStore(): DocsStore {
   return DocsStore.open({ cacheDir });
 }
 
-function makePage(slug: string, title: string): DocumentationPageSource {
+function makePage(slug: string, title: string, sectionPath = ["English", "Messages"]): DocumentationPageSource {
   return {
     slug,
     title,
     markdownUrl: `https://platform.claude.com/docs/en/${slug}.md`,
     canonicalUrl: `https://platform.claude.com/docs/en/${slug}`,
-    sectionPath: ["English", "Messages"]
+    sectionPath
   };
 }
 
@@ -185,4 +267,3 @@ function fixtureFetch(): typeof fetch {
     });
   };
 }
-
