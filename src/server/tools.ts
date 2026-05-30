@@ -56,21 +56,19 @@ export function createClaudeDocsServer(options: CreateClaudeDocsServerOptions = 
       }
     },
     async ({ query, limit = 8, section, freshness = "cache-first" }) => {
-      if (store.getStatus().indexedChunkCount === 0) {
+      const status = store.getStatus();
+      if (status.pageCount === 0) {
         return jsonText({
           needsRefresh: true,
           message:
-            "No local Claude documentation index exists yet. Run refresh_claude_docs first; search does not perform a hidden full crawl.",
+            "No local Claude documentation source index exists yet. Run refresh_claude_docs first; search does not perform a hidden full crawl.",
           query,
           freshness
         });
       }
 
-      const normalizedSection = section?.toLowerCase();
-      const results = searchDocumentation(store, { query, limit }).filter((result) =>
-        normalizedSection ? result.headingPath.join(" / ").toLowerCase().includes(normalizedSection) : true
-      );
-      return jsonText({ needsRefresh: false, query, results });
+      const { results, pageSuggestions } = searchDocumentation(store, { query, limit, section });
+      return jsonText({ needsRefresh: false, query, results, pageSuggestions });
     }
   );
 
