@@ -1,0 +1,175 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { refreshClaudeDocs } from "../src/refresh/refresh.js";
+import { DocsStore } from "../src/store/database.js";
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop()!, { recursive: true, force: true });
+  }
+});
+
+describe("refreshClaudeDocs", () => {
+  it("supports index-only refresh without fetching page content", async () => {
+    const store = openTempStore();
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "index-only",
+      fetchImpl: fixtureFetch(),
+      now: fixedNow
+    });
+
+    expect(summary).toMatchObject({
+      discovered: 2,
+      fetched: 0,
+      skipped: 2
+    });
+    expect(store.getStatus().pageCount).toBe(2);
+    store.close();
+  });
+
+  it("fetches changed pages and stores content metadata", async () => {
+    const store = openTempStore();
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "changed",
+      fetchImpl: fixtureFetch(),
+      retryDelayMs: 0,
+      now: fixedNow
+    });
+
+    expect(summary).toMatchObject({
+      discovered: 2,
+      fetched: 2,
+      unchanged: 0,
+      failed: 0
+    });
+    expect(store.getPageContentMetadata("build-with-claude/overview")?.etag).toBe('"overview"');
+    store.close();
+  });
+
+  it("uses conditional headers and records unchanged pages", async () => {
+    const store = openTempStore();
+    await refreshClaudeDocs({ store, mode: "changed", fetchImpl: fixtureFetch(), retryDelayMs: 0 });
+
+    const seenHeaders: string[] = [];
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "changed",
+      retryDelayMs: 0,
+      fetchImpl: async (input, init) => {
+        const url = String(input);
+        if (url.endsWith("/llms.txt")) {
+          return new Response(sourceIndexFixture());
+        }
+        seenHeaders.push(new Headers(init?.headers).get("If-None-Match") ?? "");
+        return new Response(null, { status: 304 });
+      }
+    });
+
+    expect(summary.unchanged).toBe(2);
+    expect(seenHeaders).toEqual(['"overview"', '"quickstart"']);
+    store.close();
+  });
+
+  it("retries transient failures and records permanent failures", async () => {
+    const store = openTempStore();
+    let attempts = 0;
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "changed",
+      maxPages: 1,
+      retryDelayMs: 0,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/llms.txt")) {
+          return new Response(sourceIndexFixture());
+        }
+        attempts += 1;
+        return new Response("busy", { status: 503 });
+      }
+    });
+
+    expect(attempts).toBe(3);
+    expect(summary.failed).toBe(1);
+    expect(summary.errors[0]).toContain("HTTP 503");
+    store.close();
+  });
+
+  it("honors the concurrency limit", async () => {
+    const store = openTempStore();
+    let active = 0;
+    let maxActive = 0;
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "changed",
+      concurrency: 1,
+      retryDelayMs: 0,
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url.endsWith("/llms.txt")) {
+          return new Response(sourceIndexFixture());
+        }
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        await Promise.resolve();
+        active -= 1;
+        return new Response(`# ${url}`, { status: 200 });
+      }
+    });
+
+    expect(summary.fetched).toBe(2);
+    expect(maxActive).toBe(1);
+    store.close();
+  });
+});
+
+function openTempStore(): DocsStore {
+  const cacheDir = mkdtempSync(join(tmpdir(), "claude-docs-mcp-"));
+  tempDirs.push(cacheDir);
+  return DocsStore.open({ cacheDir });
+}
+
+function sourceIndexFixture(): string {
+  return `# Anthropic Developer Documentation
+
+## English
+
+### Messages
+
+- [Features overview](https://platform.claude.com/docs/en/build-with-claude/overview.md)
+- [Quickstart](https://platform.claude.com/docs/en/managed-agents/quickstart.md)
+`;
+}
+
+function fixtureFetch(): typeof fetch {
+  return async (input) => {
+    const url = String(input);
+    if (url.endsWith("/llms.txt")) {
+      return new Response(sourceIndexFixture());
+    }
+    if (url.endsWith("/overview.md")) {
+      return new Response("# Features overview\n\nClaude features.", {
+        status: 200,
+        headers: { etag: '"overview"', "last-modified": "Sat, 30 May 2026 00:00:00 GMT" }
+      });
+    }
+    if (url.endsWith("/quickstart.md")) {
+      return new Response("# Quickstart\n\nStart here.", {
+        status: 200,
+        headers: { etag: '"quickstart"', "last-modified": "Sat, 30 May 2026 00:00:00 GMT" }
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+}
+
+function fixedNow(): Date {
+  return new Date("2026-05-30T00:00:00.000Z");
+}
+

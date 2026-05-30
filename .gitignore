@@ -1,0 +1,25 @@
+node_modules/
+dist/
+coverage/
+AGENTS.md
+.env
+.env.*
+!.env.example
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+public_repo_audit.*
+
+# Local runtime data
+.cache/
+cache/
+data/*.sqlite
+data/*.sqlite-*
+data/docs/
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
