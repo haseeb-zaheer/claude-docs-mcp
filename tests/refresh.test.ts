@@ -53,6 +53,32 @@ describe("refreshClaudeDocs", () => {
     store.close();
   });
 
+  it("discovers multiple source indexes and keeps partial source failures visible", async () => {
+    const store = openTempStore();
+    const summary = await refreshClaudeDocs({
+      store,
+      mode: "index-only",
+      sourceIndexUrls: ["https://platform.example/llms.txt", "https://code.example/llms.txt", "https://bad.example/llms.txt"],
+      fetchImpl: multiSourceFixtureFetch(),
+      now: fixedNow
+    });
+
+    expect(summary).toMatchObject({
+      discovered: 3,
+      fetched: 0,
+      skipped: 3,
+      failed: 1
+    });
+    expect(summary.errors[0]).toContain("https://bad.example/llms.txt");
+    expect(store.findPage("build-with-claude/overview")?.canonicalUrl).toBe(
+      "https://platform.example/docs/en/build-with-claude/overview"
+    );
+    expect(store.findPage("agent-sdk/overview")?.canonicalUrl).toBe(
+      "https://code.example/docs/en/agent-sdk/overview"
+    );
+    store.close();
+  });
+
   it("uses conditional headers and records unchanged pages", async () => {
     const store = openTempStore();
     await refreshClaudeDocs({ store, mode: "changed", fetchImpl: fixtureFetch(), retryDelayMs: 0 });
@@ -169,7 +195,37 @@ function fixtureFetch(): typeof fetch {
   };
 }
 
+function multiSourceFixtureFetch(): typeof fetch {
+  return async (input) => {
+    const url = String(input);
+    if (url === "https://platform.example/llms.txt") {
+      return new Response(`# Platform Docs
+
+## English
+
+### Messages
+
+- [Features overview](https://platform.example/docs/en/build-with-claude/overview.md)
+`);
+    }
+    if (url === "https://code.example/llms.txt") {
+      return new Response(`# Claude Code Docs
+
+## English
+
+### Agent SDK
+
+- [Agent SDK overview](https://code.example/docs/en/agent-sdk/overview.md)
+- [Quickstart](https://code.example/docs/en/agent-sdk/quickstart.md)
+`);
+    }
+    if (url === "https://bad.example/llms.txt") {
+      return new Response("unavailable", { status: 503 });
+    }
+    return new Response("not found", { status: 404 });
+  };
+}
+
 function fixedNow(): Date {
   return new Date("2026-05-30T00:00:00.000Z");
 }
-

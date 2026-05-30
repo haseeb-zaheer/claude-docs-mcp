@@ -37,11 +37,14 @@ describe("documentation source discovery", () => {
 
   it("normalizes canonical URLs and slugs", () => {
     const url = "https://platform.claude.com/docs/en/build-with-claude/overview.md?x=1#top";
+    const codeUrl = "https://code.claude.com/docs/en/agent-sdk/overview.md?x=1#top";
 
     expect(canonicalUrlFromMarkdownUrl(url)).toBe(
       "https://platform.claude.com/docs/en/build-with-claude/overview"
     );
     expect(slugFromMarkdownUrl(url)).toBe("build-with-claude/overview");
+    expect(canonicalUrlFromMarkdownUrl(codeUrl)).toBe("https://code.claude.com/docs/en/agent-sdk/overview");
+    expect(slugFromMarkdownUrl(codeUrl)).toBe("agent-sdk/overview");
   });
 
   it("rejects unsupported documentation URLs", () => {
@@ -50,6 +53,8 @@ describe("documentation source discovery", () => {
     expect(isAllowedMarkdownDocsUrl("https://platform.claude.com/docs/en/api/a.md")).toBe(false);
     expect(isAllowedMarkdownDocsUrl("https://platform.claude.com/docs/en/a")).toBe(false);
     expect(isAllowedMarkdownDocsUrl("https://platform.claude.com/docs/en/a.md")).toBe(true);
+    expect(isAllowedMarkdownDocsUrl("https://code.claude.com/docs/en/agent-sdk/overview.md")).toBe(true);
+    expect(isAllowedMarkdownDocsUrl("https://code.claude.com/docs/en/api/private.md")).toBe(false);
   });
 
   it("fetches and parses the source index", async () => {
@@ -67,4 +72,3 @@ describe("documentation source discovery", () => {
     expect(index.pages.map((page) => page.slug)).toContain("managed-agents/quickstart");
   });
 });
-

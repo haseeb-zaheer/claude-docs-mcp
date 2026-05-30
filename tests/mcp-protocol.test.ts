@@ -10,7 +10,7 @@ import {
   type SpawnedMcpServer
 } from "./helpers/mcp-harness.js";
 
-const pages: FixturePage[] = [
+const platformPages: FixturePage[] = [
   {
     path: "/docs/en/build-with-claude/messages.md",
     title: "Messages API",
@@ -97,20 +97,46 @@ Define reusable agent capabilities.
   }
 ];
 
-let fixture: FixtureDocsServer;
+const codePages: FixturePage[] = [
+  {
+    path: "/docs/en/agent-sdk/overview.md",
+    title: "Agent SDK overview",
+    section: "Agent SDK",
+    description: "Build agents with the Claude Code Agent SDK.",
+    markdown: `# Agent SDK overview
+
+Build custom agents with the Claude Code Agent SDK.
+`
+  },
+  {
+    path: "/docs/en/agent-sdk/quickstart.md",
+    title: "Agent SDK quickstart",
+    section: "Agent SDK",
+    description: "Start building with the Agent SDK.",
+    markdown: `# Agent SDK quickstart
+
+Create your first Agent SDK application.
+`
+  }
+];
+
+let platformFixture: FixtureDocsServer;
+let codeFixture: FixtureDocsServer;
 
 beforeAll(async () => {
   execFileSync("npm", ["run", "build"], { stdio: "pipe" });
-  fixture = await startFixtureDocsServer(pages);
+  platformFixture = await startFixtureDocsServer(platformPages);
+  codeFixture = await startFixtureDocsServer(codePages);
 });
 
 afterAll(async () => {
-  await fixture.close();
+  await platformFixture.close();
+  await codeFixture.close();
 });
 
 describe("MCP stdio protocol", () => {
   it("initializes, lists tools, and keeps stdout as JSON-RPC only", async () => {
-    const runtime = spawnMcpServer({ sourceIndexUrl: fixture.sourceIndexUrl });
+    const runtime = spawnMcpServer({ sourceIndexUrls: [platformFixture.sourceIndexUrl, codeFixture.sourceIndexUrl] });
     try {
       const initialize = await initializeMcp(runtime.client);
       expect((initialize.result as InitializeResult).serverInfo.name).toBe("claude-docs-mcp");
@@ -140,7 +166,8 @@ describe("MCP stdio protocol", () => {
 
       const firstStatus = await callTool<StatusPayload>(runtime.client, "get_claude_docs_status");
       expect(firstStatus.needsRefresh).toBe(true);
-      expect(firstStatus.sourceIndexUrl).toBe(fixture.sourceIndexUrl);
+      expect(firstStatus.sourceIndexUrl).toBe(platformFixture.sourceIndexUrl);
+      expect(firstStatus.sourceIndexUrls).toEqual([platformFixture.sourceIndexUrl, codeFixture.sourceIndexUrl]);
 
       const refresh = await callTool<RefreshPayload>(
         runtime.client,
@@ -150,10 +177,10 @@ describe("MCP stdio protocol", () => {
       );
       expect(refresh.summary).toMatchObject({
         mode: "changed",
-        discovered: 7,
-        fetched: 6,
+        discovered: 9,
+        fetched: 8,
         failed: 1,
-        indexed: 6
+        indexed: 8
       });
       expect(refresh.summary.errors[0]).toContain("broken");
       expect(refresh.summary.errors[0]).toContain("HTTP 503");
@@ -179,7 +206,7 @@ describe("MCP stdio protocol", () => {
       expect(search.needsRefresh).toBe(false);
       expect(search.results[0]).toMatchObject({
         title: "Messages API",
-        markdownUrl: `${fixture.baseUrl}/docs/en/build-with-claude/messages.md`
+        markdownUrl: `${platformFixture.baseUrl}/docs/en/build-with-claude/messages.md`
       });
       expect(search.results[0].snippet.toLowerCase()).toContain("tool");
 
@@ -188,21 +215,29 @@ describe("MCP stdio protocol", () => {
         limit: 5
       });
       expect(discoverySearch.pageSuggestions[0]).toMatchObject({
-        title: "Tool Runner (SDK)",
-        slug: "claude-code/sdk/tool-runner",
-        canonicalUrl: `${fixture.baseUrl}/docs/en/claude-code/sdk/tool-runner`,
-        markdownUrl: `${fixture.baseUrl}/docs/en/claude-code/sdk/tool-runner.md`,
+        title: "Agent SDK overview",
+        slug: "agent-sdk/overview",
+        canonicalUrl: `${codeFixture.baseUrl}/docs/en/agent-sdk/overview`,
+        markdownUrl: `${codeFixture.baseUrl}/docs/en/agent-sdk/overview.md`,
         hasContent: true,
         hasIndex: true,
-        matchedTerms: expect.arrayContaining(["claude", "sdk"])
+        matchedTerms: expect.arrayContaining(["agent", "sdk"])
       });
       expect(discoverySearch.pageSuggestions.map((page) => page.title)).toEqual(
-        expect.arrayContaining(["Tool Runner (SDK)", "Tutorial: Build a tool-using agent"])
+        expect.arrayContaining(["Agent SDK overview", "Tool Runner (SDK)", "Tutorial: Build a tool-using agent"])
       );
 
       await expectRead(runtime, "build-with-claude/messages");
-      await expectRead(runtime, `${fixture.baseUrl}/docs/en/build-with-claude/messages.md`);
+      await expectRead(runtime, `${platformFixture.baseUrl}/docs/en/build-with-claude/messages.md`);
       await expectRead(runtime, search.results[0].chunkId);
+
+      const agentSdk = await callTool<ReadPayload>(runtime.client, "read_claude_doc", {
+        url_or_slug: "agent-sdk/overview",
+        max_chars: 1_000
+      });
+      expect(agentSdk.found).toBe(true);
+      expect(agentSdk.page.slug).toBe("agent-sdk/overview");
+      expect(agentSdk.markdown).toContain("Agent SDK overview");
 
       const section = await callTool<ReadPayload>(runtime.client, "read_claude_doc", {
         url_or_slug: "build-with-claude/messages",
@@ -242,7 +277,7 @@ describe("MCP stdio protocol", () => {
 });
 
 async function startedRuntime(): Promise<SpawnedMcpServer> {
-  const runtime = spawnMcpServer({ sourceIndexUrl: fixture.sourceIndexUrl });
+  const runtime = spawnMcpServer({ sourceIndexUrls: [platformFixture.sourceIndexUrl, codeFixture.sourceIndexUrl] });
   await initializeMcp(runtime.client);
   return runtime;
 }
@@ -272,6 +307,7 @@ interface ToolsListResult {
 
 interface StatusPayload {
   sourceIndexUrl: string;
+  sourceIndexUrls: string[];
   needsRefresh: boolean;
 }
 

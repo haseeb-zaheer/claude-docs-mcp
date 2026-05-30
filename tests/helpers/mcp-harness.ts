@@ -83,6 +83,7 @@ export class JsonRpcProcess {
 
 export interface SpawnMcpServerOptions {
   sourceIndexUrl?: string;
+  sourceIndexUrls?: string[];
   cacheDir?: string;
   extraArgs?: string[];
 }
@@ -108,8 +109,8 @@ export function spawnMcpServer(options: SpawnMcpServerOptions = {}): SpawnedMcpS
   const cacheDir = options.cacheDir ?? makeTempDir();
   const entrypoint = join(process.cwd(), "dist", "cli", "index.js");
   const args = [entrypoint, "--cache-dir", cacheDir, "--no-background-refresh", ...(options.extraArgs ?? [])];
-  if (options.sourceIndexUrl) {
-    args.push("--source-index-url", options.sourceIndexUrl);
+  for (const sourceIndexUrl of options.sourceIndexUrls ?? (options.sourceIndexUrl ? [options.sourceIndexUrl] : [])) {
+    args.push("--source-index-url", sourceIndexUrl);
   }
 
   const child = spawn(process.execPath, args, {
