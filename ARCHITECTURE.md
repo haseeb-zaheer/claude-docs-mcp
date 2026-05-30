@@ -265,7 +265,7 @@ Expected behavior:
 
 ## Testing Strategy
 
-Planned test areas:
+Default validation remains deterministic and suitable for CI-style local runs:
 
 - `llms.txt` parser fixtures.
 - URL normalization.
@@ -276,6 +276,32 @@ Planned test areas:
 - FTS ranking shape.
 - MCP tool input/output contracts.
 - Entrypoint smoke behavior.
+
+The MCP protocol suite runs with:
+
+```bash
+npm run test:mcp
+```
+
+It builds the server, starts `node dist/cli/index.js` over stdio with a temp cache, serves a local fixture `llms.txt` plus Markdown docs, and validates JSON-RPC `initialize`, `tools/list`, and `tools/call` behavior for the five tools. It covers first-run `needsRefresh`, refresh summaries, list filtering, search relevance, read by slug/URL/chunk ID, section extraction, truncation, validation errors, upstream failures, and stdout protocol cleanliness.
+
+Live upstream validation is explicitly gated:
+
+```bash
+RUN_LIVE_MCP_TESTS=1 npm run test:live
+```
+
+This uses a temp cache and the real `https://platform.claude.com/llms.txt` source. It validates refresh, status, list, read, and search flows with broad stable topics such as Messages, tool use, prompt caching, and structured outputs. Assertions check official Claude docs URLs, non-empty readable Markdown, and broad relevance terms instead of brittle exact ranking.
+
+Codex-client validation is also explicitly gated:
+
+```bash
+RUN_CODEX_MCP_TESTS=1 npm run test:codex
+```
+
+This launches `codex exec --json --ephemeral` with temporary `-c mcp_servers.claude_docs...` overrides pointing at the built stdio server and a temp cache. It parses JSONL events, asserts MCP tool-call events against the local server, and checks the final answer cites official Claude docs URLs with expected factual anchors.
+
+The live and Codex suites are intentionally excluded from default `npm test` and default CI because they depend on network access, upstream documentation availability, local Codex auth, and model behavior.
 
 ## Open Technical Decisions
 

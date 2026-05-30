@@ -123,6 +123,20 @@ npm test
 npm run build
 ```
 
+Additional validation layers are available when changing MCP protocol behavior or release wiring:
+
+```bash
+npm run test:mcp
+RUN_LIVE_MCP_TESTS=1 npm run test:live
+RUN_CODEX_MCP_TESTS=1 npm run test:codex
+```
+
+- `test:mcp` is deterministic. It starts the built stdio server against a local fixture docs mirror and validates MCP initialization, tool listing, tool calls, validation errors, refresh/read/search/list behavior, and stdout protocol cleanliness.
+- `test:live` is opt-in. It uses a temp cache and the real `https://platform.claude.com/llms.txt` source to validate refresh, status, list, read, and search flows against official Claude docs.
+- `test:codex` is opt-in. It launches `codex exec --json --ephemeral` with temporary MCP config overrides and checks that Codex uses the local MCP server and cites official Claude docs URLs.
+
+The live and Codex tests are intentionally excluded from default CI-style `npm test` because they depend on network access, upstream documentation, local Codex auth, and model behavior.
+
 ## Disclaimer
 
 This is an unofficial project and is not affiliated with Anthropic. Claude documentation content belongs to its respective owners and is fetched from official public documentation URLs at runtime.
