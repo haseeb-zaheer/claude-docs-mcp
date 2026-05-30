@@ -19,6 +19,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:mcp": "vitest run tests/mcp-protocol.test.ts",
+    "test:live": "vitest run tests/live-mcp.test.ts",
     "dev": "tsx src/cli/index.ts",
     "start": "node dist/cli/index.js"
   },
