@@ -16,10 +16,11 @@ export interface DocumentationSourceIndex {
 export interface FetchSourceIndexOptions {
   sourceUrl: string;
   fetchImpl?: typeof fetch;
+  allowedMarkdownOrigins?: string[];
 }
 
 const MARKDOWN_LINK_PATTERN =
-  /[-*]\s+\[([^\]]+)\]\((https:\/\/[^)\s]+\.md(?:[?#][^)\s]+)?)\)(?:\s+-\s+(.+))?/g;
+  /[-*]\s+\[([^\]]+)\]\((https?:\/\/[^)\s]+\.md(?:[?#][^)\s]+)?)\)(?:\s+-\s+(.+))?/g;
 
 export async function fetchDocumentationSourceIndex(
   options: FetchSourceIndexOptions
@@ -32,15 +33,20 @@ export async function fetchDocumentationSourceIndex(
   }
 
   const content = await response.text();
-  return parseDocumentationSourceIndex(content, {
-    fetchedAt: new Date(),
-    sourceUrl: options.sourceUrl
-  });
+  return parseDocumentationSourceIndex(
+    content,
+    {
+      fetchedAt: new Date(),
+      sourceUrl: options.sourceUrl
+    },
+    { allowedMarkdownOrigins: options.allowedMarkdownOrigins ?? sourceOrigin(options.sourceUrl) }
+  );
 }
 
 export function parseDocumentationSourceIndex(
   content: string,
-  metadata: Pick<DocumentationSourceIndex, "fetchedAt" | "sourceUrl">
+  metadata: Pick<DocumentationSourceIndex, "fetchedAt" | "sourceUrl">,
+  options: { allowedMarkdownOrigins?: string[] } = {}
 ): DocumentationSourceIndex {
   const pages: DocumentationPageSource[] = [];
   const seenUrls = new Set<string>();
@@ -63,7 +69,7 @@ export function parseDocumentationSourceIndex(
       const markdownUrl = normalizeUrl(match[2]);
       const description = match[3]?.trim();
 
-      if (!isAllowedMarkdownDocsUrl(markdownUrl) || seenUrls.has(markdownUrl)) {
+      if (!isAllowedMarkdownDocsUrl(markdownUrl, options.allowedMarkdownOrigins) || seenUrls.has(markdownUrl)) {
         continue;
       }
 
@@ -85,12 +91,13 @@ export function parseDocumentationSourceIndex(
   };
 }
 
-export function isAllowedMarkdownDocsUrl(url: string): boolean {
+export function isAllowedMarkdownDocsUrl(url: string, allowedOrigins: string[] = []): boolean {
   try {
     const parsed = new URL(url);
+    const allowedOrigin = parsed.origin === "https://platform.claude.com" || allowedOrigins.includes(parsed.origin);
     return (
-      parsed.protocol === "https:" &&
-      parsed.hostname === "platform.claude.com" &&
+      (parsed.protocol === "https:" || parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost") &&
+      allowedOrigin &&
       parsed.pathname.startsWith("/docs/") &&
       !parsed.pathname.includes("/api/") &&
       parsed.pathname.endsWith(".md")
@@ -122,4 +129,12 @@ function normalizeUrl(rawUrl: string): string {
 
 function cleanInlineText(text: string): string {
   return text.replace(/`/g, "").trim();
+}
+
+function sourceOrigin(rawUrl: string): string[] {
+  try {
+    return [new URL(rawUrl).origin];
+  } catch {
+    return [];
+  }
 }

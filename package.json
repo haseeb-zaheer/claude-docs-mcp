@@ -18,6 +18,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:mcp": "vitest run tests/mcp-protocol.test.ts",
     "dev": "tsx src/cli/index.ts",
     "start": "node dist/cli/index.js"
   },
