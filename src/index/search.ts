@@ -115,11 +115,11 @@ function scorePage(page: ListedPage, queryTokens: string[], queryPhrase: string)
   const exactTitlePhrase = queryPhrase.length > 0 && normalizedTitle.includes(queryPhrase);
   const score =
     (exactTitlePhrase ? 100 : 0) +
+    allMatches.length * 40 +
     titleMatches.length * 25 +
     slugMatches.length * 12 +
     descriptionMatches.length * 6 +
-    sectionMatches.length * 4 +
-    allMatches.length;
+    sectionMatches.length * 4;
 
   return {
     score,
@@ -165,7 +165,7 @@ function formatTerms(terms: string[]): string {
 }
 
 function matchedTerms(queryTokens: string[], targetTokens: string[]): string[] {
-  const targetTokenSet = new Set(targetTokens);
+  const targetTokenSet = new Set(targetTokens.flatMap(tokenVariants));
   return queryTokens.filter((token) => targetTokenSet.has(token));
 }
 
@@ -183,4 +183,11 @@ function tokenize(value: string): string[] {
     .split(/[^a-z0-9]+/)
     .map((token) => token.trim())
     .filter(Boolean);
+}
+
+function tokenVariants(token: string): string[] {
+  if (token.endsWith("s") && token.length > 3) {
+    return [token, token.slice(0, -1)];
+  }
+  return [token];
 }

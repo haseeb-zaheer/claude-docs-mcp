@@ -188,6 +188,35 @@ describe("indexing and search", () => {
     store.close();
   });
 
+  it("ranks multi-term Agent SDK page suggestions above broad one-term agent matches", () => {
+    const store = openTempStore();
+    const agentSetupPage = makePage("managed-agents/agent-setup", "Agent setup", ["English", "Managed Agents"]);
+    const agentSdkPage = {
+      ...makePage("agent-sdk/overview", "Agent SDK overview", ["English", "Agent SDK"]),
+      markdownUrl: "https://code.claude.com/docs/en/agent-sdk/overview.md",
+      canonicalUrl: "https://code.claude.com/docs/en/agent-sdk/overview",
+      description: "Build agents with the Claude Code Agent SDK."
+    };
+    const toolRunnerPage = makePage("agents-and-tools/tool-use/tool-runner", "Tool Runner (SDK)");
+    store.upsertDiscoveredPages(
+      [agentSetupPage, agentSdkPage, toolRunnerPage],
+      "https://code.claude.com/docs/llms.txt",
+      new Date("2026-05-30T00:00:00Z")
+    );
+
+    const suggestions = searchDocumentation(store, { query: "agent sdk", limit: 5 }).pageSuggestions;
+
+    expect(suggestions[0]).toMatchObject({
+      title: "Agent SDK overview",
+      slug: "agent-sdk/overview",
+      matchedTerms: expect.arrayContaining(["agent", "sdk"])
+    });
+    expect(suggestions.findIndex((page) => page.title === "Agent SDK overview")).toBeLessThan(
+      suggestions.findIndex((page) => page.title === "Agent setup")
+    );
+    store.close();
+  });
+
   it("handles low-signal metadata queries without page suggestions", () => {
     const store = openTempStore();
     store.upsertDiscoveredPages(
